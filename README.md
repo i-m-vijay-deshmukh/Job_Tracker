@@ -31,7 +31,7 @@ Built with **Next.js 14 (App Router)**, **React**, **Tailwind CSS**, **Lucide ic
 ## Features
 
 - **Authentication** — Google OAuth only, via Supabase Auth. Every route except `/login` requires a signed-in session (enforced in `middleware.ts`).
-- **Job cards** — company, title, field/category, tag-style required skills, job description, resume (upload a PDF/DOCX/DOC file, or paste a link), and status (`Applied`, `OA`, `Interview`, `Offer`, `Rejected`).
+- **Job cards** — company, title, field/category, required skills, job description, a saved job posting link, resume, and status (`Applied`, `OA`, `Interview`, `Offer`, `Rejected`). Fetch details from supported public job sites when adding an application; review and edit the fields before saving.
 - **Compensation tracking** — mark an application Paid or Unpaid, with a ₹/month stipend amount for paid roles.
 - **OA and Interview dates** — set a date once status is `OA` or `Interview`; shown as a banner on the card and in the detail view.
 - **Add to calendar** — one click downloads a `.ics` file for any interview date, importable into Google/Apple/Outlook calendars. Pure client-side, no calendar API needed.
@@ -73,6 +73,7 @@ app/
   login/page.tsx                   Google OAuth sign-in
   auth/callback/route.ts           OAuth redirect handler
   api/
+    parse-job/route.ts             Reads public job posting details for the application form
     match-score/route.ts           AI resume-match endpoint (Gemini, with model fallback chain)
     cron/send-reminders/route.ts   Daily OA/Interview email reminder job
 
@@ -133,14 +134,14 @@ Go to [supabase.com](https://supabase.com) → **New project**. Note your **Proj
 
 ### 2. Run the database schema
 
-Open **SQL Editor → New query** in your Supabase dashboard, paste the entire contents of `supabase/schema.sql`, and run it. This creates:
+Open **SQL Editor → New query** in your Supabase dashboard, paste the entire contents of `supabase/schema.sql`, and run it. This creates the tables and policies, including the `application_url` column for job posting links:
 
 - the `job_cards` table (with `status`, `interview_date`, `oa_date`, `compensation_type`, `stipend_amount`) and its RLS policies
 - the `profiles` table (fallback resume text) and its RLS policies
 - a private `resumes` storage bucket with per-user folder policies
 - a trigger that keeps `updated_at` fresh automatically
 
-If you're updating an existing database rather than starting fresh, see the commented `alter table` lines near the top of the file for adding just the newer columns without recreating anything.
+If you're updating an existing database rather than starting fresh, run `supabase/migrations/20261230_add_application_url.sql` in the SQL Editor to add the job posting link column.
 
 ### 3. Enable Google sign-in
 
@@ -234,6 +235,10 @@ An application is flagged as needing follow-up (`lib/utils.ts`'s `isStale()`) if
 `downloadInterviewICS()` in `lib/utils.ts` builds a standard `.ics` file client-side (no calendar API, no account connection) and triggers a browser download whenever a job has status `Interview` and an interview date set.
 
 ---
+
+### Job posting detail fetch
+
+The form reads public structured job data and page metadata from supported Greenhouse, Lever, Ashby, Workday, SmartRecruiters, LinkedIn, Indeed, Workable, Jobvite, iCIMS, and BambooHR pages. Sites may block server-side reads or omit structured details; in those cases, enter the details manually. The link is fetched only after the signed-in user clicks **Fetch details**, and extracted values remain editable.
 
 ## Known limitations
 

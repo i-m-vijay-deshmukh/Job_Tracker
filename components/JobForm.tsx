@@ -44,6 +44,10 @@ export default function JobForm({
     "link"
   );
   const [resumeUrl, setResumeUrl] = useState(initial?.resume_url ?? "");
+  const [applicationUrl, setApplicationUrl] = useState(initial?.application_url ?? "");
+  const [fetchingDetails, setFetchingDetails] = useState(false);
+  const [fetchMessage, setFetchMessage] = useState<string | null>(null);
+  const [fetchMessageIsError, setFetchMessageIsError] = useState(false);
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +60,38 @@ export default function JobForm({
       companyName.trim() !== "" &&
       jobTitle.trim() !== ""
   );
+
+  async function handleFetchDetails() {
+    setFetchMessage(null);
+    if (!applicationUrl.trim()) {
+      setFetchMessage("Paste a public job posting link first.");
+      setFetchMessageIsError(true);
+      return;
+    }
+
+    setFetchingDetails(true);
+    setFetchMessageIsError(false);
+    try {
+      const response = await fetch("/api/parse-job", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: applicationUrl.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Could not read this job page.");
+
+      if (typeof data.company_name === "string" && data.company_name) setCompanyName(data.company_name);
+      if (typeof data.job_title === "string" && data.job_title) setJobTitle(data.job_title);
+      if (typeof data.job_description === "string" && data.job_description) setDescription(data.job_description);
+      if (Array.isArray(data.skills)) setSkills(data.skills.filter((skill: unknown) => typeof skill === "string"));
+      setFetchMessage("Available details filled in. Review and edit them before saving.");
+    } catch (err: any) {
+      setFetchMessage(err.message ?? "Could not read this job page. You can enter the details manually.");
+      setFetchMessageIsError(true);
+    } finally {
+      setFetchingDetails(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -79,6 +115,7 @@ export default function JobForm({
         job_field: jobField.trim() || null,
         skills,
         job_description: description.trim() || null,
+        application_url: applicationUrl.trim() || null,
         resume_url: finalResumeUrl,
         status,
         interview_date:
@@ -117,6 +154,37 @@ export default function JobForm({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
+          <div>
+            <div className="mb-1 flex items-center justify-between gap-3">
+              <label htmlFor="application-url" className="text-sm text-ink/70">Job posting link</label>
+              <button
+                type="button"
+                onClick={handleFetchDetails}
+                disabled={fetchingDetails || saving}
+                className="flex items-center gap-1.5 rounded-card bg-steel-50 px-2.5 py-1.5 text-xs font-medium text-steel-700 hover:bg-steel-100 disabled:opacity-60"
+              >
+                {fetchingDetails && <Loader2 size={13} className="animate-spin" />}
+                {fetchingDetails ? "Fetching…" : "Fetch details"}
+              </button>
+            </div>
+            <input
+              id="application-url"
+              type="url"
+              value={applicationUrl}
+              onChange={(e) => setApplicationUrl(e.target.value)}
+              placeholder="https://jobs.example.com/role"
+              className="input"
+            />
+            {fetchMessage && (
+              <p className={`mt-1.5 text-xs ${fetchMessageIsError ? "text-status-rejected" : "text-ink/50"}`}>
+                {fetchMessage}
+              </p>
+            )}
+            <p className="mt-1 text-[11px] text-ink/40">
+              Fetch works on supported public job pages. Details stay editable.
+            </p>
+          </div>
+
           <div className="grid grid-cols-2 gap-3">
             <Field label="Company name">
               <input

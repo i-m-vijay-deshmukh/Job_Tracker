@@ -26,6 +26,7 @@ export interface JobCard {
   job_field: string | null;
   skills: string[];
   job_description: string | null;
+  application_url: string | null;
   resume_url: string | null;
   status: JobStatus;
   interview_date: string | null; // ISO date string, only relevant when status === 'Interview'

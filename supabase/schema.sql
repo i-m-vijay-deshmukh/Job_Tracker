@@ -16,6 +16,7 @@ create table if not exists public.job_cards (
   job_field        text,
   skills           text[] not null default '{}',
   job_description  text,
+  application_url  text,
   resume_url       text,
   status           text not null default 'Applied'
                      check (status in ('Applied', 'OA', 'Interview', 'Offer', 'Rejected')),
@@ -28,6 +29,8 @@ create table if not exists public.job_cards (
   created_at       timestamptz not null default now(),
   updated_at       timestamptz not null default now()
 );
+
+alter table public.job_cards add column if not exists application_url text;
 
 -- If you already ran this schema before the compensation fields existed,
 -- run just these two lines to add them without recreating the table:
