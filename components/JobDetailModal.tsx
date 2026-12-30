@@ -14,6 +14,7 @@ import {
   Tag,
   BellRing,
   Sparkles,
+  ExternalLink,
 } from "lucide-react";
 import { JobCard, JobStatus } from "@/lib/types";
 import {
@@ -108,6 +109,18 @@ export default function JobDetailModal({
         </div>
 
         <div className="space-y-5 px-6 py-5">
+          {job.application_url?.startsWith("https://") && (
+            <a
+              href={job.application_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-steel-700 hover:underline"
+            >
+              <ExternalLink size={14} />
+              View job posting
+            </a>
+          )}
+
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={job.status} />
             <CompensationBadge job={job} />
