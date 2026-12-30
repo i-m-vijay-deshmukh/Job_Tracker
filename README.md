@@ -73,6 +73,7 @@ app/
   login/page.tsx                   Google OAuth sign-in
   auth/callback/route.ts           OAuth redirect handler
   api/
+    parse-job/route.ts             Reads public job posting details for the application form
     match-score/route.ts           AI resume-match endpoint (Gemini, with model fallback chain)
     cron/send-reminders/route.ts   Daily OA/Interview email reminder job
 
@@ -133,7 +134,7 @@ Go to [supabase.com](https://supabase.com) → **New project**. Note your **Proj
 
 ### 2. Run the database schema
 
-Open **SQL Editor → New query** in your Supabase dashboard, paste the entire contents of `supabase/schema.sql`, and run it. This creates (including the `application_url` column used by job-link fetching):
+Open **SQL Editor → New query** in your Supabase dashboard, paste the entire contents of `supabase/schema.sql`, and run it. This creates the tables and policies, including the `application_url` column for job posting links:
 
 - the `job_cards` table (with `status`, `interview_date`, `oa_date`, `compensation_type`, `stipend_amount`) and its RLS policies
 - the `profiles` table (fallback resume text) and its RLS policies
@@ -235,7 +236,11 @@ An application is flagged as needing follow-up (`lib/utils.ts`'s `isStale()`) if
 
 ---
 
-### Job posting detail fetch\n\nThe form reads public structured job data and page metadata from supported Greenhouse, Lever, Ashby, Workday, SmartRecruiters, LinkedIn, Indeed, Workable, Jobvite, iCIMS, and BambooHR pages. Sites may block server-side reads or omit structured details; in those cases, enter the details manually. The link is fetched only after the signed-in user clicks **Fetch details**, and extracted values remain editable.\n\n## Known limitations
+### Job posting detail fetch
+
+The form reads public structured job data and page metadata from supported Greenhouse, Lever, Ashby, Workday, SmartRecruiters, LinkedIn, Indeed, Workable, Jobvite, iCIMS, and BambooHR pages. Sites may block server-side reads or omit structured details; in those cases, enter the details manually. The link is fetched only after the signed-in user clicks **Fetch details**, and extracted values remain editable.
+
+## Known limitations
 
 - **Email reminders and free-tier Resend**: without a verified sending domain, Resend can only deliver to the email address you personally signed up to Resend with — not to arbitrary other users. Fine for a personal tracker; if you ever add other users, they won't receive reminder emails until you verify a domain in Resend.
 - **Old `.doc` files can't be auto-read**: the AI match score's automatic file-reading only supports `.pdf` and `.docx`. Old binary `.doc` files cleanly fall back to your saved resume text instead of erroring, since there's no good free `.doc` parser.
