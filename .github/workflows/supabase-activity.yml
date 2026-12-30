@@ -1,0 +1,33 @@
+name: Keep Supabase active
+
+on:
+  # Supabase says a few database requests per day are usually enough.
+  # Scheduled runs can be delayed by GitHub, so this is a best-effort check.
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  database-activity:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Set SUPABASE_URL and SUPABASE_ANON_KEY in GitHub Actions secrets."
+            exit 1
+          fi
+
+          curl --fail --silent --show-error --output /dev/null \
+            --get "$SUPABASE_URL/rest/v1/job_cards" \
+            --data-urlencode "select=id" \
+            --data-urlencode "limit=1" \
+            --header "apikey: $SUPABASE_ANON_KEY" \
+            --header "Authorization: Bearer $SUPABASE_ANON_KEY"
+
