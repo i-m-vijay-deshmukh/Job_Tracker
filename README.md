@@ -238,7 +238,7 @@ An application is flagged as needing follow-up (`lib/utils.ts`'s `isStale()`) if
 
 ### Job posting detail fetch
 
-The form reads public structured job data and page metadata from supported Greenhouse, Lever, Ashby, Workday, SmartRecruiters, LinkedIn, Indeed, Workable, Jobvite, iCIMS, and BambooHR pages. Sites may block server-side reads or omit structured details; in those cases, enter the details manually. The link is fetched only after the signed-in user clicks **Fetch details**, and extracted values remain editable.
+The form reads public structured job data and page metadata from supported Greenhouse, Lever, Ashby, Workday, SmartRecruiters, LinkedIn, Indeed, Workable, Jobvite, iCIMS, BambooHR, and Honeywell pages. Sites may block server-side reads or omit structured details; in those cases, enter the details manually. The link is fetched only after the signed-in user clicks **Fetch details**, and extracted values remain editable.
 
 ## Known limitations
 
