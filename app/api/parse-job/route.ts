@@ -6,13 +6,23 @@ export const runtime = "nodejs";
 const SUPPORTED_HOSTS = [
   "greenhouse.io", "lever.co", "ashbyhq.com", "myworkdayjobs.com", "workday.com",
   "smartrecruiters.com", "linkedin.com", "indeed.com", "workable.com", "jobvite.com",
-  "icims.com", "bamboohr.com",
+  "icims.com", "bamboohr.com", "careers.honeywell.com",
 ];
 const MAX_HTML_BYTES = 1_000_000;
 
 function isSupportedHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/\.$/, "");
   return SUPPORTED_HOSTS.some((domain) => host === domain || host.endsWith("." + domain));
+}
+
+function sameAllowedSite(first: string, second: string): boolean {
+  return SUPPORTED_HOSTS.some((domain) => {
+    const firstHost = first.toLowerCase();
+    const secondHost = second.toLowerCase();
+    const firstMatches = firstHost === domain || firstHost.endsWith("." + domain);
+    const secondMatches = secondHost === domain || secondHost.endsWith("." + domain);
+    return firstMatches && secondMatches;
+  });
 }
 function attr(tag: string, name: string): string | null {
   const match = tag.match(new RegExp("\\b" + name + "\\s*=\\s*[\\\"']([^\\\"']*)[\\\"']", "i"));
@@ -53,7 +63,7 @@ function findPosting(value: unknown, depth = 0): Record<string, unknown> | null 
   if (!isRecord(value)) return null;
   const type = value["@type"];
   const types = Array.isArray(type) ? type : [type];
-  if (types.some((item) => item === "JobPosting")) return value;
+  if (types.some((item) => typeof item === "string" && item.split("/").pop() === "JobPosting")) return value;
   return Array.isArray(value["@graph"]) ? findPosting(value["@graph"], depth + 1) : null;
 }
 async function readLimited(response: Response): Promise<string> {
@@ -132,20 +142,48 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Use a public HTTPS job posting URL." }, { status: 400 });
   }
   if (!isSupportedHost(url.hostname)) {
-    return NextResponse.json({ error: "Automatic fetch supports public Greenhouse, Lever, Ashby, Workday, SmartRecruiters, LinkedIn, Indeed, Workable, Jobvite, iCIMS, and BambooHR pages. You can still enter details manually." }, { status: 422 });
+    return NextResponse.json({ error: "Automatic fetch supports public Greenhouse, Lever, Ashby, Workday, SmartRecruiters, LinkedIn, Indeed, Workable, Jobvite, iCIMS, BambooHR, and Honeywell pages. You can still enter details manually." }, { status: 422 });
+  }
+
+  // Honeywell's "jobs/preview/:id" link is a preview route; its public
+  // structured job page uses the canonical "job/:id" path.
+  if (url.hostname.toLowerCase() === "careers.honeywell.com") {
+    const preview = url.pathname.match(/^\\/en\\/sites\\/Honeywell\\/jobs\\/preview\\/(\\d+)\\/?$/i);
+    if (preview) url.pathname = "/en/sites/Honeywell/job/" + preview[1];
   }
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
   try {
-    const response = await fetch(url.toString(), {
-      headers: { Accept: "text/html,application/xhtml+xml" },
-      redirect: "manual",
-      signal: controller.signal,
-      cache: "no-store",
-    });
-    if (response.status >= 300 && response.status < 400) {
-      return NextResponse.json({ error: "This job page redirects. Open the final job page URL and try that link." }, { status: 422 });
+    let currentUrl = url;
+    let response: Response | undefined;
+    for (let redirectCount = 0; redirectCount <= 3; redirectCount += 1) {
+      response = await fetch(currentUrl.toString(), {
+        headers: { Accept: "text/html,application/xhtml+xml" },
+        redirect: "manual",
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      if (response.status < 300 || response.status >= 400) break;
+      const location = response.headers.get("location");
+      if (!location || redirectCount === 3) {
+        return NextResponse.json({ error: "This job page redirects too many times. Try its final job page link." }, { status: 422 });
+      }
+      const nextUrl = new URL(location, currentUrl);
+      if (
+        nextUrl.protocol !== "https:" ||
+        nextUrl.username ||
+        nextUrl.password ||
+        (nextUrl.port && nextUrl.port !== "443") ||
+        !isSupportedHost(nextUrl.hostname) ||
+        !sameAllowedSite(url.hostname, nextUrl.hostname)
+      ) {
+        return NextResponse.json({ error: "The job page redirected to an unsupported site." }, { status: 422 });
+      }
+      currentUrl = nextUrl;
+    }
+    if (!response || (response.status >= 300 && response.status < 400)) {
+      return NextResponse.json({ error: "Could not follow the job page redirect." }, { status: 422 });
     }
     if (!response.ok) {
       return NextResponse.json({ error: "The job site did not allow the page to be read. You can enter details manually." }, { status: 422 });
