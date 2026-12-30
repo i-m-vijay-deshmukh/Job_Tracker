@@ -148,8 +148,14 @@ export async function POST(request: Request) {
   // Honeywell's "jobs/preview/:id" link is a preview route; its public
   // structured job page uses the canonical "job/:id" path.
   if (url.hostname.toLowerCase() === "careers.honeywell.com") {
-    const preview = url.pathname.match(/^\\/en\\/sites\\/Honeywell\\/jobs\\/preview\\/(\\d+)\\/?$/i);
-    if (preview) url.pathname = "/en/sites/Honeywell/job/" + preview[1];
+    const segments = url.pathname.split("/").filter(Boolean);
+    const jobId = segments[5];
+    const isPreviewPath =
+      segments.slice(0, 5).join("/").toLowerCase() === "en/sites/honeywell/jobs/preview" &&
+      typeof jobId === "string" &&
+      jobId.length > 0 &&
+      Array.from(jobId).every((character) => character >= "0" && character <= "9");
+    if (isPreviewPath) url.pathname = "/en/sites/Honeywell/job/" + jobId;
   }
 
   const controller = new AbortController();
